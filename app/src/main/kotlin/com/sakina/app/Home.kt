@@ -91,6 +91,7 @@ import java.time.LocalTime
             Clock()
         }
         if (show("prayer")) Box(Modifier.clickable { go("prayer") }) { Countdown() }
+        DevNotices()
         SuggestCard(go)
         PrayerLogCard()
         RamadanCard(go)

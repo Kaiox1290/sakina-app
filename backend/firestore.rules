@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isDev() { return request.auth != null && request.auth.token.email == 'kaioaa432@gmail.com' && request.auth.token.email_verified == true; }
+    // Anonymous opt-in stats: apps may only write one small document per random install id.
+    match /installs/{id} {
+      allow create, update: if id.matches('[0-9a-f]{32}')
+        && request.resource.data.keys().hasOnly(['v', 'sdk', 'day', 'nick'])
+        && request.resource.data.keys().hasAll(['v', 'sdk', 'day'])
+        && request.resource.data.v is string && request.resource.data.v.size() <= 12
+        && request.resource.data.sdk is int && request.resource.data.sdk >= 21 && request.resource.data.sdk <= 40
+        && request.resource.data.day is string && request.resource.data.day.size() == 10
+        && (!('nick' in request.resource.data) || (request.resource.data.nick is string && request.resource.data.nick.size() <= 24));
+      // Only the developer's verified Google account can read.
+      allow get, list: if request.auth != null
+        && request.auth.token.email == 'kaioaa432@gmail.com'
+        && request.auth.token.email_verified == true;
+      allow delete: if isDev();
+    }
+
+    // Public, read-only for apps: announcements, minimum version, maintenance text. Only the developer writes.
+    match /config/{doc} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isDev();
+    }
+    // Per-install status (disable notice or a message for that install). An app can read only its own random id; nobody can list.
+    match /devices/{id} {
+      allow get: if id.matches('[0-9a-f]{32}');
+      allow list: if false;
+      allow write: if isDev();
+    }
+    // Developer-only private labels for installs.
+    match /labels/{id} {
+      allow read, write: if isDev();
+    }
+  }
+}

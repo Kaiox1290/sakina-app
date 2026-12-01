@@ -18,7 +18,7 @@ class V11Test {
         val (l, lo, hi) = levelOf(250); assertEquals(2, l); assertEquals(100, lo); assertEquals(300, hi)
     }
     @Test fun pointsNeverDecreaseWithMoreActivity() { assertTrue(pointsOf(PointsIn(2, 2, 2, 20, 2, 200)) > pointsOf(PointsIn(1, 1, 1, 10, 1, 100))) }
-    @Test fun badgesUnlock() { val b = badgesOf(PointsIn(adhkarDone = 30)); assertTrue(b.first { it.id == "a1" }.unlocked); assertTrue(b.first { it.id == "a2" }.unlocked); assertFalse(b.first { it.id == "a3" }.unlocked); assertEquals(16, b.size) }
+    @Test fun badgesUnlock() { val b = badgesOf(PointsIn(adhkarDone = 30)); assertTrue(b.first { it.id == "a1" }.unlocked); assertTrue(b.first { it.id == "a2" }.unlocked); assertFalse(b.first { it.id == "a3" }.unlocked); assertEquals(18, b.size) }
     @Test fun ramadan2027() {
         val r = ramadanInfo(LocalDate.of(2027, 1, 1)); assertTrue("until ${r.daysUntil} on ${r.startsOn}", r.daysUntil in 36..40); assertEquals(0, r.ramadanDay)
         val m = ramadanInfo(LocalDate.of(2027, 2, 12)); assertEquals(0, m.daysUntil); assertTrue(m.ramadanDay in 3..6); assertTrue(m.ramadanLength in 29..30)
@@ -66,5 +66,85 @@ class V12Test {
         var s = ""; s = togglePrayerLog(s, "asr"); s = togglePrayerLog(s, "fajr"); assertEquals(setOf("fajr", "asr"), parsePrayerLog(s)); assertEquals("fajr,asr", s)
         s = togglePrayerLog(s, "asr"); assertEquals("fajr", s); assertEquals(emptySet<String>(), parsePrayerLog("junk,,x"))
         assertEquals(10, pointsOf(PointsIn(prayers = 5)))
+    }
+}
+
+class SurahTypeTest {
+    @Test fun meccanMedinanLabels() {
+        val arr = org.json.JSONArray(java.io.File("src/main/assets/quran.json").readText())
+        val t = (0 until arr.length()).associate { arr.getJSONObject(it).getInt("n") to arr.getJSONObject(it).getString("t") }
+        assertEquals(86, t.values.count { it == "M" }); assertEquals(28, t.values.count { it == "D" })
+        listOf(2, 3, 4, 5, 8, 9, 24, 33, 110).forEach { assertEquals("surah $it Medinan", "D", t[it]) }
+        listOf(1, 6, 7, 36, 112, 113, 114).forEach { assertEquals("surah $it Meccan", "M", t[it]) }
+    }
+}
+
+class StatsTest {
+    @Test fun bodyHasOnlyAnonymousFields() {
+        val id = Stats.randomId()
+        assertEquals(32, id.length); assertTrue(id.matches(Regex("[0-9a-f]{32}")))
+        assertNotEquals(id, Stats.randomId())
+        val b = Stats.body(id, "1.4", 34, "2026-11-26")
+        assertTrue(b.contains("\"v\"") && b.contains("\"sdk\"") && b.contains("\"day\""))
+        assertFalse(b.contains("lat", ignoreCase = true)); assertFalse(b.contains("name\":\"x"))
+        org.json.JSONObject(b)
+    }
+}
+
+class AdhanVoicesTest {
+    @Test fun voicesHaveFilesAndCredits() {
+        val ids = AdhanVoices.all.map { it.id }
+        assertEquals(ids.size, ids.toSet().size); assertTrue(AdhanVoices.all.size >= 6)
+        AdhanVoices.all.forEach { v ->
+            assertTrue("missing ${v.raw}", File("src/main/res/raw/${v.raw}.ogg").exists())
+            assertTrue(v.credit.contains("CC")); assertTrue(v.url.startsWith("https://commons.wikimedia.org/"))
+        }
+    }
+}
+
+class UpdaterTest {
+    @Test fun versions() {
+        assertTrue(Updater.newer("1.6", "1.5")); assertTrue(Updater.newer("v1.10", "1.9")); assertTrue(Updater.newer("2.0", "1.9.9"))
+        assertFalse(Updater.newer("1.5", "1.5")); assertFalse(Updater.newer("1.4", "1.5")); assertFalse(Updater.newer("1.5.0", "1.5"))
+    }
+    @Test fun parsesOnlyOwnApk() {
+        val ok = """{"tag_name":"v1.6","assets":[{"browser_download_url":"https://github.com/Kaiox1290/sakina-app/releases/download/v1.6/SAKINA-1.6.apk"}]}"""
+        assertEquals("1.6" to "https://github.com/Kaiox1290/sakina-app/releases/download/v1.6/SAKINA-1.6.apk", Updater.parse(ok))
+        val bad = """{"tag_name":"v9","assets":[{"browser_download_url":"https://evil.example/x.apk"}]}"""
+        assertNull(Updater.parse(bad)); assertNull(Updater.parse("not json"))
+    }
+}
+
+class RemoteTest {
+    @Test fun parseCfg() {
+        val j = """{"fields":{"minVersion":{"stringValue":"1.6"},"annId":{"stringValue":"7"},"annAr":{"stringValue":"مرحبا"},"annEn":{"stringValue":"hi"}}}"""
+        assertEquals(Remote.Cfg("1.6", "7", "مرحبا", "hi"), Remote.parseCfg(j)); assertNull(Remote.parseCfg("x"))
+    }
+    @Test fun parseDev() {
+        val j = """{"fields":{"banned":{"booleanValue":true},"reason":{"stringValue":"r"}}}"""
+        assertEquals(Remote.Dev(true, "r", "", ""), Remote.parseDev(j)); assertFalse(Remote.parseDev("{}")!!.banned)
+    }
+}
+
+class StatsNickTest {
+    @Test fun nick() {
+        assertEquals("abc", Stats.cleanNick("  abc\n")); assertEquals(24, Stats.cleanNick("x".repeat(40)).length)
+        assertFalse(Stats.body("a".repeat(32), "1.8", 34, "2026-01-01").contains("nick"))
+        val b = Stats.body("a".repeat(32), "1.8", 34, "2026-01-01", "Tab \"A7\"")
+        assertTrue(b.contains("\"nick\":{\"stringValue\":\"Tab \\\"A7\\\"\"}"))
+    }
+}
+
+class InstallerTest {
+    @Test fun urls() {
+        assertTrue(Installer.allowedUrl("https://github.com/Kaiox1290/sakina-app/releases/download/v1.8/SAKINA-1.8.apk"))
+        assertFalse(Installer.allowedUrl("http://github.com/Kaiox1290/sakina-app/releases/download/v1.8/SAKINA-1.8.apk"))
+        assertFalse(Installer.allowedUrl("https://github.com.evil.com/Kaiox1290/sakina-app/releases/download/v1/a.apk"))
+        assertFalse(Installer.allowedUrl("https://github.com/Other/sakina-app/releases/download/v1/a.apk"))
+        assertTrue(Installer.allowedRedirect("https://objects.githubusercontent.com/x"))
+        assertFalse(Installer.allowedRedirect("https://evil.com/x")); assertFalse(Installer.allowedRedirect("http://github.com/x"))
+        val d = "a".repeat(64)
+        assertEquals(d, Updater.parseSha("""{"assets":[{"browser_download_url":"https://x/a.apk","digest":"sha256:$d"}]}"""))
+        assertEquals("", Updater.parseSha("""{"assets":[{"browser_download_url":"https://x/a.apk"}]}"""))
     }
 }

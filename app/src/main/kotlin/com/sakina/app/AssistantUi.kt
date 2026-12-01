@@ -1,6 +1,7 @@
 package com.sakina.app
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -102,17 +103,22 @@ object Rafiq {
         else { msgs.add(Msg(true, q)); msgs.add(Msg(false, tr("بدون الذكاء الاصطناعي الاختياري أجيب فقط عن الأزرار أعلاه. لتفعيل الأسئلة العامة، أضف مفتاحك في الإعدادات > المساعد.", "Without the optional online AI I only handle the buttons above. Enable it in Settings > Assistant for general questions."))) }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { TextButton(back) { Text(tr("رجوع", "Back")) }; Title(tr("رفيق", "Rafiq")) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TextButton(back) { Text(tr("رجوع", "Back")) }
+            Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Emerald, GoldT))), contentAlignment = Alignment.Center) { Text(tr("ر", "R"), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium) }
+            Column { Title(tr("رفيق", "Rafiq")); Sub(tr("مساعدك الشخصي · بدون إنترنت", "Your personal helper · works offline")) }
+        }
         ChipRow(listOf("t" to tr("خطة اليوم", "Today"), "w" to tr("ملخص الأسبوع", "Weekly summary"), "h" to tr("تحسين العادات", "Habit tips"), "s" to tr("قسّم هدفًا", "Split a goal")), "") { k ->
             when (k) { "t" -> ask(tr("خطة اليوم", "Today")) { Rafiq.todayPlan(c) }; "w" -> ask(tr("ملخص الأسبوع", "Weekly summary")) { Rafiq.weekly(c) }; "h" -> ask(tr("تحسين العادات", "Habit tips")) { Rafiq.habitsTips(c) }; else -> split = true }
         }
         LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp), state = state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(msgs) { m ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
-                    Box(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(if (m.mine) Emerald.copy(alpha = 0.85f) else MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)) { Text(m.text, color = if (m.mine) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface) }
+                    Box(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (m.mine) 18.dp else 4.dp, bottomEnd = if (m.mine) 4.dp else 18.dp)).background(if (m.mine) androidx.compose.ui.graphics.Brush.linearGradient(listOf(Emerald, Emerald.copy(alpha = 0.7f))) else androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant))).padding(horizontal = 14.dp, vertical = 11.dp)) { Text(m.text, color = if (m.mine) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface) }
                 }
             }
-            if (busy) item { Sub(tr("رفيق يكتب…", "Rafiq is typing…")) }
+            if (busy) item { val tt = androidx.compose.animation.core.rememberInfiniteTransition(label = "dots"); val a by tt.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+                Row(Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) { repeat(3) { Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(GoldT.copy(alpha = a))) } } }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
             OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("اكتب سؤالك", "Type a question")) }, shape = RoundedCornerShape(16.dp), maxLines = 3)

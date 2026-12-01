@@ -35,6 +35,10 @@ class MainActivity : ComponentActivity() {
         Notify.createChannels(this)
         Notify.ensureWorker(this)
         Notify.refreshAsync(this)
+        Stats.maybeSend(this)
+        Updater.check(this)
+        Remote.refresh(this)
+        Updater.watch(this)
         startRoute = intent?.getStringExtra("route")
         setContent {
             val dark = when (Settings.int("theme", 0)) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
@@ -45,12 +49,13 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(dens.density, dens.fontScale * fs)) {
                 SakinaTheme(dark) {
                     Box(Modifier.fillMaxSize().background(appBackground())) {
-                        AppRoot(startRoute) { startRoute = null }
+                        if (Settings.tick.intValue >= 0 && Remote.banned()) LockScreen() else { AppRoot(startRoute) { startRoute = null }; ReconsentDialog() }
                     }
                 }
             }
         }
     }
+    override fun onResume() { super.onResume(); Stats.maybeSend(this); Remote.refresh(this); Updater.check(this) }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); startRoute = intent.getStringExtra("route") }
 }
 
@@ -116,6 +121,7 @@ private data class Tab(val route: String, val ar: String, val en: String, val ic
             composable("notifications") { NotificationsScreen(back2) }
             composable("assistant") { AssistantScreen(back2) }
             composable("stats") { StatsScreen(back2) }
+            composable("control") { ControlCenterScreen(go, back2) }
             composable("settings") { SettingsScreen(go, back2) }
             composable("search") { SearchScreen(go, back2) }
             composable("about") { AboutScreen(back2) }

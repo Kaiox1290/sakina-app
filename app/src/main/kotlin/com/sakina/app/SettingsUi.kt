@@ -105,7 +105,7 @@ object Backup {
 @Composable fun MoreScreen(go: Go) {
     val items = listOf(
         "adhkar" to tr("الأذكار والأدعية", "Adhkar & duas"), "nawawi" to tr("الأربعون النووية", "Forty Hadith"), "khatma" to tr("خطة الختمة", "Khatma plan"), "ramadan" to tr("رمضان", "Ramadan"), "levels" to tr("الإنجازات", "Achievements"), "tasbih" to tr("المسبحة", "Tasbih"), "calendar" to tr("التقويم", "Calendar"), "planner" to tr("مساعد الوقت", "Schedule assistant"),
-        "study" to tr("الدراسة", "Study"), "coding" to tr("تعلم البرمجة", "Learn coding"), "habits" to tr("العادات والرياضة", "Habits & sport"), "stats" to tr("الإحصائيات", "Statistics"),
+        "study" to tr("الدراسة", "Study"), "coding" to tr("تعلم البرمجة", "Learn coding"), "habits" to tr("العادات والرياضة", "Habits & sport"), "stats" to tr("الإحصائيات", "Statistics"), "control" to tr("لوحة التحكم", "Control center"),
         "assistant" to tr("رفيق", "Rafiq"), "qibla" to tr("القبلة", "Qibla"), "hijri" to tr("التقويم الهجري", "Hijri calendar"), "notifications" to tr("الإشعارات", "Notifications"),
         "search" to tr("بحث شامل", "Search"), "privacy" to tr("سياسة الخصوصية", "Privacy policy"), "settings" to tr("الإعدادات", "Settings"), "about" to tr("عن التطبيق", "About")
     )
@@ -195,7 +195,9 @@ object Backup {
     var exact by remember { mutableStateOf(Notify.canExact(c)) }
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it || Notify.canNotify(c); Notify.refreshAsync(c) }
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) { val ob = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { granted = Notify.canNotify(c); exact = Notify.canExact(c) } }; lifecycle.addObserver(ob); onDispose { lifecycle.removeObserver(ob) } }
+    var instOk by remember { mutableStateOf(Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()) }
+    var batOk by remember { mutableStateOf(c.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(c.packageName) == true) }
+    DisposableEffect(lifecycle) { val ob = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { granted = Notify.canNotify(c); exact = Notify.canExact(c); instOk = Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls(); batOk = (c.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(c.packageName) == true) } }; lifecycle.addObserver(ob); onDispose { lifecycle.removeObserver(ob) } }
     fun sw(k: String, d: Boolean) = Settings.bool(k, d)
     fun set(k: String, v: Any) { Settings.put(k, v); Notify.refreshAsync(c) }
     Screen(tr("الإشعارات", "Notifications"), back) {
@@ -204,11 +206,28 @@ object Backup {
             Sub(tr("نحتاج إذن الإشعارات لنذكّرك، وإذن المنبهات الدقيقة لتصل التذكيرات في وقتها. لا نستخدم أي إذن آخر للتنبيهات.", "We need notification permission to remind you, and exact-alarm permission so reminders arrive on time."))
             Row(verticalAlignment = Alignment.CenterVertically) { Text((if (granted) "✓ " else "✗ ") + tr("الإشعارات", "Notifications"), Modifier.weight(1f)); if (!granted) Btn(tr("اسمح", "Allow"), { if (Build.VERSION.SDK_INT >= 33) perm.launch(Manifest.permission.POST_NOTIFICATIONS) else c.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, c.packageName)) }) }
             Row(verticalAlignment = Alignment.CenterVertically) { Text((if (exact) "✓ " else "✗ ") + tr("المنبهات الدقيقة", "Exact alarms"), Modifier.weight(1f)); if (!exact && Build.VERSION.SDK_INT >= 31) Btn(tr("افتح الإعدادات", "Open settings"), { c.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(Uri.parse("package:${c.packageName}"))) }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text((if (instOk) "✓ " else "✗ ") + tr("تثبيت التحديثات من التطبيق", "Install updates from the app"), Modifier.weight(1f)); if (!instOk) Btn(tr("اسمح", "Allow"), { c.startActivity(Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}"))) }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text((if (batOk) "✓ " else "✗ ") + tr("بدون تقييد البطارية", "No battery restriction"), Modifier.weight(1f)); if (!batOk) Btn(tr("افتح الإعدادات", "Open settings"), { c.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) }
             Sub(tr("إن لم تصلك التذكيرات على بعض الهواتف (هواوي، شاومي…) أوقف تحسين البطارية لسكينة من إعدادات النظام.", "On some phones (Huawei, Xiaomi…) reminders may be delayed unless you disable battery optimisation for Sakina in system settings."))
         }
         SectionLabel(tr("الصلاة", "Prayer"))
         Glass(Modifier.fillMaxWidth()) {
             RowSwitch(tr("صوت الأذان", "Adhan sound"), sw("adhan_on", false), { set("adhan_on", it) }, tr("يُشغَّل عند دخول وقت الفجر والظهر والعصر والمغرب والعشاء. التسجيل مرخّص CC0. غيّر الإعدادات من قناة «الأذان» في إعدادات النظام لتغيير الصوت أو مستواه.", "Plays at Fajr, Dhuhr, Asr, Maghrib and Isha. CC0-licensed recording. Use the Adhan channel in system settings to change the sound or volume."))
+            if (sw("adhan_on", false)) {
+                val actx = LocalContext.current
+                var playingId by remember { mutableStateOf(AdhanVoices.playing) }
+                DisposableEffect(Unit) { onDispose { AdhanVoices.stop() } }
+                Text(tr("صوت الأذان لكل صلاة", "Adhan voice per prayer"), style = MaterialTheme.typography.titleSmall)
+                listOf("fajr", "dhuhr", "asr", "maghrib", "isha").forEach { k ->
+                    Sub(prayerName(k))
+                    ChipRow(AdhanVoices.all.map { it.id to tr(it.ar, it.en) }, Settings.str("adhan_voice_$k", "a")) { Settings.put("adhan_voice_$k", it) }
+                }
+                Text(tr("استمع للأصوات", "Preview voices"), style = MaterialTheme.typography.titleSmall)
+                AdhanVoices.all.forEach { v ->
+                    Btn((if (playingId == v.id) "■ " else "▶ ") + tr(v.ar, v.en), { AdhanVoices.preview(actx, v) { playingId = AdhanVoices.playing }; playingId = AdhanVoices.playing }, outlined = true, modifier = Modifier.fillMaxWidth())
+                }
+                Sub(tr("لا يوجد تسجيل مرخّص مجانًا خاص بأذان الفجر. اختر أي صوت للفجر. المؤذنون غير مسمّين في مصادر التسجيلات، والتسجيلات مرخّصة بتراخيص حرة (انظر «عن التطبيق»). تغيير الصوت يسري على التذكيرات القادمة.", "No freely licensed Fajr-specific adhan was found, so pick any voice for Fajr. The muezzins are not named on the recording sources; all recordings are under free licences (see About). A change applies to upcoming reminders."))
+            }
             Text(tr("عند دخول الوقت", "At prayer time"), style = MaterialTheme.typography.titleSmall)
             prayerKeys.forEach { k -> RowSwitch(prayerName(k), sw("n_prayer_$k", k != "sunrise"), { set("n_prayer_$k", it) }) }
             Spacer(Modifier.height(8.dp)); Text(tr("قبل الصلاة", "Before prayer"), style = MaterialTheme.typography.titleSmall)
@@ -280,7 +299,7 @@ object Backup {
         Glass(Modifier.fillMaxWidth()) {
             Text("SAKINA | سَكِينَة", style = MaterialTheme.typography.headlineSmall, color = GoldT)
             Body(tr("نظّم حياتك، اقترب من ربك، واصنع مستقبلك.", "Organize your life, draw closer to your Lord, and build your future."))
-            Sub(tr("الإصدار 1.3", "Version 1.3"))
+            Sub(tr("الإصدار 1.9", "Version 1.9"))
             Sub("Developed by Yousef Esam")
             Sub(tr("صُنع بحب ليوسف", "Made with love for Yousef"))
         }
@@ -288,11 +307,40 @@ object Backup {
         Glass(Modifier.fillMaxWidth()) {
             Body(tr("• نص القرآن: النص العثماني من مشروع تنزيل (tanzil.net) عبر alquran.cloud.\n• التفسير: التفسير الميسر، مجمع الملك فهد لطباعة المصحف الشريف (عبر alquran.cloud).\n• الأذكار: حصن المسلم، سعيد بن علي بن وهف القحطاني.\n• التلاوة: مشاري العفاسي، everyayah.com (تحتاج إنترنت).\n• الأربعون النووية: للإمام النووي، عبر hadith-api.\n• الأذان: تسجيل Beautiful adhan.ogg من ويكيميديا كومنز (CC0).\n• الخطوط: Amiri وTajawal (رخصة OFL).", "• Quran text: Uthmani script from the Tanzil project via alquran.cloud.\n• Tafsir: Al-Tafsir al-Muyassar, King Fahd Complex (via alquran.cloud).\n• Adhkar: Hisn al-Muslim by Sa'id al-Qahtani.\n• Recitation: Mishary Alafasy via everyayah.com (internet needed).\n• Forty Hadith of an-Nawawi via hadith-api.\n• Adhan: Beautiful adhan.ogg from Wikimedia Commons (CC0).\n• Fonts: Amiri and Tajawal (OFL)."))
         }
+        SectionLabel(tr("تسجيلات الأذان", "Adhan recordings"))
+        Glass(Modifier.fillMaxWidth()) {
+            AdhanVoices.all.forEach { v -> LinkRow(v.credit, v.url) }
+        }
         SectionLabel(tr("دعم المطوّر", "Developer support"))
         Glass(Modifier.fillMaxWidth()) {
             Body(tr("طوّر التطبيق: يوسف عصام (Yousef Esam). التطبيق مجاني بلا إعلانات. دعمك الأفضل أن تنشره وتدعو من تحب، وأن تدعو للمطوّر بظهر الغيب.", "Developed by Yousef Esam. The app is free with no ads. The best support is to share it with people you care about, and to make dua for the developer."))
             LinkRow(tr("موقع التطبيق", "App website"), "https://skina.web.app")
             LinkRow(tr("صفحة التحميل والإصدارات", "Downloads and releases"), "https://github.com/Kaiox1290/sakina-app/releases")
+        }
+        SectionLabel(tr("التحديثات", "Updates"))
+        Glass(Modifier.fillMaxWidth()) {
+            var upd by remember { mutableStateOf(Settings.bool(Updater.PREF_ON, true)) }
+            Body(tr("يفحص التطبيق صفحة الإصدارات العامة على GitHub حين يتصل الجهاز بالإنترنت، ويعرض بطاقة تحديث في «لوحة التحكم». لا يُرسل أي بيانات عنك، لكن GitHub يرى عنوان الاتصال كأي موقع. يمكنك إيقافه.", "When the device is online the app asks the public GitHub releases page whether a newer version exists and shows an update card in the Control center. It sends no data about you, but GitHub sees the connection address like any website. You can turn it off."))
+            RowSwitch(tr("فحص التحديثات تلقائيًا", "Check for updates automatically"), upd, { upd = it; Settings.put(Updater.PREF_ON, it) })
+        }
+        SectionLabel(tr("إحصاءات مجهولة (اختياري)", "Anonymous stats (optional)"))
+        Glass(Modifier.fillMaxWidth()) {
+            val sctx = LocalContext.current.applicationContext
+            var on by remember { mutableStateOf(Settings.bool(Stats.PREF_ON, false)) }
+            Body(tr("مغلقة افتراضيًا. إن فعّلتها يحصل هذا التطبيق على رقم عشوائي (ID) لا يدل عليك، ويرسله مرة في اليوم مع نسخة التطبيق ونسخة أندرويد. يستطيع المطوّر أن يرى عدد المستخدمين، وأن يرسل لهذه النسخة رسالة، أو يعطّلها (تظهر شاشة قفل) إن لزم. لا أسماء حقيقية ولا موقع ولا محتوى ولا جهات اتصال. يمكنك اختياريًا كتابة اسم مستعار يراه المطوّر بجانب الرقم. إيقافها يمسح الرقم والاسم المستعار من جهازك ويفك أي تعطيل.", "Off by default. If you turn it on, this app gets a random ID that does not identify you and sends it once a day with the app version and Android version. The developer can see how many people use the app, send this install a message, or disable it (a lock screen appears) if needed. No real names, location, content or contacts. You may optionally type a nickname that the developer sees next to the ID. Turning it off deletes the ID and nickname from your device and lifts any disable."))
+            RowSwitch(tr("إرسال إحصاءات مجهولة", "Send anonymous stats"), on, { on = it; Settings.put(Stats.PREF_ON, it); if (it) Settings.put("stats_consent", 16); Stats.onChanged(it); if (!it) Remote.forgetDevice(); if (it) { Stats.maybeSend(sctx); Remote.refresh(sctx, true) } })
+            if (on) { var nk by remember { mutableStateOf(Settings.str("stats_nick")) }
+                Field(nk, { nk = Stats.cleanNick(it); Settings.put("stats_nick", nk) }, tr("اسم مستعار (اختياري)", "Nickname (optional)"))
+                Sub(tr("إن كتبت اسمًا مستعارًا يُرسل مع الرقم العشوائي ويظهر للمطوّر فقط في لوحة الإدارة ليعرف جهازك. لا تكتب اسمك الحقيقي أو رقمك. اتركه فارغًا ولن يُرسل شيء.", "If you type a nickname it is sent with the random ID and shown only to the developer in the admin page so he can recognise your device. Do not type your real name or number. Leave it empty and nothing is sent."))
+                var sm by remember { mutableStateOf("") }; var sb by remember { mutableStateOf(false) }
+                Settings.tick.intValue
+                val last = Settings.str("stats_last")
+                Sub(if (last.isNotEmpty()) tr("✓ جهازك مسجّل عند المطوّر. آخر إرسال: $last", "✓ Your device is registered with the developer. Last sent: $last") else tr("لم يُسجَّل بعد. يحتاج إنترنت. اضغط مزامنة الآن.", "Not registered yet. Needs internet. Tap Sync now."))
+                if (Remote.banned()) Sub(tr("حالة الجهاز: معطّل من المطوّر", "Device status: disabled by the developer"))
+                Btn(if (sb) tr("جارٍ المزامنة…", "Syncing…") else tr("مزامنة الآن", "Sync now"), { sb = true; sm = ""
+                    Stats.maybeSend(sctx, true) { ok -> Remote.refresh(sctx, true) { ok2 -> sb = false; sm = if (ok && ok2) tr("تمت المزامنة", "Synced") else tr("تعذّرت المزامنة. تأكد من الإنترنت.", "Sync failed. Check your internet.") } } }, Modifier.fillMaxWidth(), enabled = !sb, outlined = true)
+                if (sm.isNotEmpty()) Sub(sm)
+                val sid = Settings.str("stats_id"); Sub(tr("رقمك العشوائي: ", "Your random ID: ") + (if (sid.length == 32) sid else tr("يُنشأ عند أول إرسال", "created at first send"))) }
         }
         SectionLabel(tr("ادعُ أصدقاءك", "Invite friends"))
         Glass(Modifier.fillMaxWidth()) {
@@ -324,7 +372,7 @@ object Backup {
         }
         SectionLabel(tr("الخصوصية", "Privacy"))
         Glass(Modifier.fillMaxWidth()) {
-            Body(tr("بياناتك تبقى على جهازك. الموقع يُستخدم لحساب المواقيت فقط ويُحفظ محليًا ولا يُرسل لأي جهة. الإنترنت يُستخدم فقط لتشغيل التلاوة، وللمساعد إن فعّلته بنفسك.", "Your data stays on your device. Location is used only to calculate prayer times, stored locally and never sent anywhere. The internet is used only for recitation audio and, if you enable it, the assistant."))
+            Body(tr("بياناتك تبقى على جهازك. الموقع يُستخدم لحساب المواقيت فقط ويُحفظ محليًا ولا يُرسل لأي جهة. الإنترنت يُستخدم لتشغيل التلاوة، وللمساعد إن فعّلته بنفسك، وللإحصاءات المجهولة إن فعّلتها (مغلقة افتراضيًا)، ولفحص وجود تحديث (يمكن إيقافه).", "Your data stays on your device. Location is used only to calculate prayer times, stored locally and never sent anywhere. The internet is used for recitation audio, anonymous stats if you turn them on (off by default), the update check (can be turned off) and, if you enable it, the assistant."))
         }
         Sub(tr("التطبيق أداة مساعدة ولا يصدر فتاوى. المواقيت محسوبة وقد تحتاج لتعديل بسيط ليوافق مسجدك.", "This app is an aid and issues no fatwas. Prayer times are calculated and may need a small adjustment to match your mosque."))
     }

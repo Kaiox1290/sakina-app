@@ -45,6 +45,14 @@ object Notify {
         adhan.setSound(android.net.Uri.parse("android.resource://" + c.packageName + "/" + R.raw.adhan),
             android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         nm.createNotificationChannel(adhan)
+        for (v in AdhanVoices.all) {
+            val rid = AdhanVoices.rawId(c, v); if (rid == 0) continue
+            val vc = NotificationChannel("adhan_" + v.id, tr("الأذان: ", "Adhan: ") + tr(v.ar, v.en), NotificationManager.IMPORTANCE_HIGH)
+            vc.description = tr("صوت الأذان عند دخول وقت الصلاة", "Adhan sound at prayer time")
+            vc.setSound(android.net.Uri.parse("android.resource://" + c.packageName + "/" + rid),
+                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            nm.createNotificationChannel(vc)
+        }
     }
 
     fun canNotify(c: Context): Boolean =
@@ -74,7 +82,7 @@ object Notify {
             for (off in 0..2) {
                 if (atDone && preDone) break
                 val d = d0.plusDays(off.toLong()); val ms = PrayerSettings.millis(d, PrayerSettings.timesFor(d), k)
-                if (!atDone && ms > now) { out.add(Rem("p_$k", ms, tr("حان وقت ${prayerName(k)}", "${prayerName(k)} time"), if (k == "sunrise") tr("طلعت الشمس", "The sun has risen") else tr("حان الآن موعد صلاة ${prayerName(k)}", "It is time for ${prayerName(k)}"), if (on("adhan_on", false) && k != "sunrise") "adhan" else "prayer", "prayer")); atDone = true }
+                if (!atDone && ms > now) { out.add(Rem("p_$k", ms, tr("حان وقت ${prayerName(k)}", "${prayerName(k)} time"), if (k == "sunrise") tr("طلعت الشمس", "The sun has risen") else tr("حان الآن موعد صلاة ${prayerName(k)}", "It is time for ${prayerName(k)}"), if (on("adhan_on", false) && k != "sunrise") AdhanVoices.channelFor(k) else "prayer", "prayer")); atDone = true }
                 if (!preDone && ms - pre * 60_000L > now) { out.add(Rem("pb_$k", ms - pre * 60_000L, tr("اقترب وقت ${prayerName(k)}", "${prayerName(k)} soon"), tr("بقي $pre دقيقة على ${prayerName(k)}", "$pre minutes until ${prayerName(k)}"), "prayer", "prayer")); preDone = true }
             }
         }
@@ -182,9 +190,11 @@ object Notify {
         if (!canNotify(c)) return
         createChannels(c)
         val open = PendingIntent.getActivity(c, key.hashCode(), Intent(c, MainActivity::class.java).putExtra("route", route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val b = NotificationCompat.Builder(c, ch).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title).setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true)
-            .setPriority(if (ch == "prayer" || ch == "adhan") NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+        val b = NotificationCompat.Builder(c, ch).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title).setContentText(Friendly.line(key, Settings.str("name"), text))
+            .setStyle(NotificationCompat.MessagingStyle(androidx.core.app.Person.Builder().setName(tr("رفيق", "Rafiq")).build())
+                .setConversationTitle(title).addMessage(Friendly.line(key, Settings.str("name"), text), System.currentTimeMillis(), androidx.core.app.Person.Builder().setName(tr("رفيق", "Rafiq")).build()))
+            .setContentIntent(open).setAutoCancel(true)
+            .setPriority(if (ch == "prayer" || ch.startsWith("adhan")) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_REMINDER).setOnlyAlertOnce(true).setGroup("sakina_$ch")
         if (snoozes < 2) b.addAction(0, tr("تأجيل ١٠ دقائق", "Snooze 10 min"), pi(c, "sz_$key", ACTION_SNOOZE) {
             putExtra("key", key); putExtra("title", title); putExtra("text", text); putExtra("ch", ch); putExtra("route", route); putExtra("snoozes", snoozes + 1)

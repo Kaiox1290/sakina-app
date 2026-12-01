@@ -10,8 +10,8 @@ android {
         applicationId = "com.sakina.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.3"
+        versionCode = 11
+        versionName = "1.9"
     }
     signingConfigs {
         create("rel") {

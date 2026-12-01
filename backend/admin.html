@@ -1,0 +1,111 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0a1411"><title>SAKINA Admin</title>
+<style>
+:root{--bg:#0a1411;--card:#ffffff0d;--line:#ffffff1f;--tx:#e9f1ec;--mut:#9db0a5;--em:#1fa67a;--gold:#d4b26a;--red:#e5604f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#12382b 0,transparent 60%),radial-gradient(900px 500px at -10% 110%,#2a2410 0,transparent 55%),var(--bg);color:var(--tx);min-height:100vh;padding-bottom:90px}
+header{display:flex;align-items:center;gap:10px;padding:16px 18px;position:sticky;top:0;background:#0a1411cc;backdrop-filter:blur(10px);border-bottom:1px solid var(--line);z-index:5}
+header h1{font-size:19px;margin:0;color:var(--gold);flex:1}header small{color:var(--mut)}
+main{max-width:860px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}.k b{display:block;font-size:32px;color:var(--gold);line-height:1.1}.k span{color:var(--mut);font-size:13px}
+h3{margin:4px 0 12px;font-size:16px;color:var(--gold)}
+button,.btn{background:var(--em);color:#fff;border:0;border-radius:12px;padding:10px 16px;font-size:15px;cursor:pointer;font-family:inherit}button.o{background:transparent;border:1px solid var(--line);color:var(--tx)}button.r{background:var(--red)}button:disabled{opacity:.5}
+input,textarea,select{width:100%;background:#00000040;border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:11px;font-size:15px;font-family:inherit;margin:4px 0 10px}
+label{font-size:13px;color:var(--mut)}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:#0d1b16f2;border-top:1px solid var(--line);backdrop-filter:blur(10px);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;text-align:center;padding:12px 4px;color:var(--mut);cursor:pointer;font-size:13px}nav a b{display:block;font-size:20px}nav a.on{color:var(--gold)}
+.bars{display:flex;align-items:flex-end;gap:5px;height:120px}.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:10px;color:var(--mut)}.bars i{display:block;width:70%;background:linear-gradient(var(--em),#0c6b4d);border-radius:6px 6px 0 0;min-height:3px}
+.row{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.row:last-child{border:0}.row .m{flex:1;min-width:0}.row .m b{font-family:ui-monospace,monospace;font-size:13px;direction:ltr;display:inline-block}.row .m div{color:var(--mut);font-size:12px}
+.tag{font-size:11px;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}.tag.red{border-color:var(--red);color:var(--red)}.tag.g{border-color:var(--gold);color:var(--gold)}
+.hid{display:none!important}.center{text-align:center;padding:60px 16px}.center h2{color:var(--gold)}
+#toast{position:fixed;bottom:80px;inset-inline:0;margin:auto;width:max-content;max-width:90%;background:#000c;padding:10px 18px;border-radius:99px;opacity:0;transition:.3s;z-index:9}#toast.on{opacity:1}
+.sheet{position:fixed;inset:0;background:#000a;z-index:20;display:flex;align-items:flex-end;justify-content:center}.sheet>div{background:#10201a;border:1px solid var(--line);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px;max-height:88vh;overflow:auto}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+</style></head><body>
+<header><h1>SAKINA · <span data-t="admin">لوحة المطوّر</span></h1><small id="who"></small><button class="o" id="lang">EN</button><button class="o hid" id="out" data-t="out">خروج</button></header>
+<div id="login" class="center"><h2 data-t="welcome">أهلًا يوسف</h2><p style="color:var(--mut)" data-t="signin_p">سجّل الدخول بحساب المطوّر. غيرك لا يستطيع القراءة أو التعديل.</p><button id="in">Sign in with Google</button><p id="err" style="color:var(--red)"></p></div>
+<main id="app" class="hid">
+<section id="t-home"></section><section id="t-dev" class="hid"></section><section id="t-ctl" class="hid"></section>
+</main>
+<nav id="nav" class="hid"><a data-tab="home" class="on"><b>◉</b><span data-t="home">الرئيسية</span></a><a data-tab="dev"><b>▤</b><span data-t="dev">الأجهزة</span></a><a data-tab="ctl"><b>⚙</b><span data-t="ctl">التحكم</span></a></nav>
+<div id="toast"></div><div id="sheet" class="sheet hid"><div id="sheetc"></div></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,getDocs,getDoc,doc,setDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyAhh2FLJZULTp_AeCEGAtQAEFuhpBpTxZo",authDomain:"sakina-stats-ky.firebaseapp.com",projectId:"sakina-stats-ky",appId:"1:38728255052:web:17ab73c911c758fd2c56e9"});
+const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
+const T={ar:{admin:"لوحة المطوّر",out:"خروج",welcome:"أهلًا يوسف",signin_p:"سجّل الدخول بحساب المطوّر. غيرك لا يستطيع القراءة أو التعديل.",home:"الرئيسية",dev:"الأجهزة",ctl:"التحكم",total:"أجهزة فعّلت الإحصاء",d1:"نشطة اليوم",d7:"نشطة آخر 7 أيام",banned:"معطّلة",byver:"حسب نسخة التطبيق",byapi:"حسب نسخة أندرويد",act:"آخر ظهور (آخر 14 يومًا)",note:"الأرقام تخص من فعّل الإحصاء المجهول داخل التطبيق فقط، وليست كل المثبّتات. لا توجد أسماء ولا مواقع ولا محتوى.",csv:"تصدير CSV",search:"ابحث بالاسم المستعار أو الـ ID أو اسمك الخاص",addid:"أضف ID للتحكم فيه (من إعدادات التطبيق)",add:"إضافة",none:"لا توجد أجهزة",seen:"آخر ظهور",ver:"نسخة",label:"اسم خاص بك (لا يراه أحد)",ban:"تعطيل الجهاز",unban:"إلغاء التعطيل",reason:"سبب يظهر على شاشة القفل",msg:"رسالة لهذا الجهاز",send:"إرسال الرسالة",clearmsg:"مسح الرسالة",del:"حذف السجل",close:"إغلاق",save:"حفظ",saved:"تم الحفظ",ann:"إعلان لكل المستخدمين",annar:"نص الإعلان بالعربي",annen:"Announcement text (English)",pub:"نشر الإعلان",clear:"إزالة الإعلان",minv:"أقل نسخة موصى بها (مثال 1.6)",minnote:"من هو أقدم يرى بطاقة 'يُنصح بالتحديث'. لا يُقفل التطبيق.",confirm:"متأكد؟",state_ban:"معطّل",state_ok:"يعمل",err_perm:"هذا الحساب ليس حساب المطوّر.",live:"الحالة الحالية"},
+en:{admin:"Developer panel",out:"Sign out",welcome:"Welcome Yousef",signin_p:"Sign in with the developer account. Nobody else can read or change anything.",home:"Home",dev:"Devices",ctl:"Control",total:"Installs with stats on",d1:"Active today",d7:"Active last 7 days",banned:"Disabled",byver:"By app version",byapi:"By Android API",act:"Last seen (last 14 days)",note:"Numbers cover only people who turned on anonymous stats in the app, not all installs. No names, locations or content exist here.",csv:"Export CSV",search:"Search by nickname, ID or your own label",addid:"Add an ID to control (from app Settings)",add:"Add",none:"No devices",seen:"Last seen",ver:"Version",label:"Private label (only you see it)",ban:"Disable device",unban:"Lift disable",reason:"Reason shown on the lock screen",msg:"Message for this device",send:"Send message",clearmsg:"Clear message",del:"Delete record",close:"Close",save:"Save",saved:"Saved",ann:"Announcement for everyone",annar:"Announcement text (Arabic)",annen:"Announcement text (English)",pub:"Publish announcement",clear:"Remove announcement",minv:"Minimum recommended version (e.g. 1.6)",minnote:"Older versions see an 'Please update' card. The app is not locked.",confirm:"Sure?",state_ban:"Disabled",state_ok:"Active",err_perm:"This account is not the developer account.",live:"Current state"}};
+let L=localStorage.lang||"ar",tab="home",inst=[],dev={},lab={},cfg={};
+const t=k=>T[L][k]||k,esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function lang(){document.documentElement.lang=L;document.documentElement.dir=L=="ar"?"rtl":"ltr";$("lang").textContent=L=="ar"?"EN":"ع";document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));if(inst)render()}
+$("lang").onclick=()=>{L=L=="ar"?"en":"ar";localStorage.lang=L;lang()};
+$("in").onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>$("err").textContent="Error: "+e.code);
+$("out").onclick=()=>signOut(auth);
+document.querySelectorAll("nav a").forEach(a=>a.onclick=()=>{tab=a.dataset.tab;render()});
+const toast=m=>{const e=$("toast");e.textContent=m;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),2200)};
+const days=n=>{const o=[];for(let i=n-1;i>=0;i--){o.push(new Date(Date.now()-i*864e5).toISOString().slice(0,10))}return o};
+async function load(){
+ const s=await getDocs(collection(db,"installs"));inst=[];s.forEach(x=>inst.push({id:x.id,...x.data()}));
+ const l=await getDocs(collection(db,"labels"));lab={};l.forEach(x=>lab[x.id]=x.data().name||"");
+ const d=await getDocs(collection(db,"devices")).catch(()=>null);dev={};
+ // devices list is not readable by clients in rules (list denied for everyone); read each known id instead
+ await Promise.all(inst.map(async x=>{const r=await getDoc(doc(db,"devices",x.id));if(r.exists())dev[x.id]=r.data()}));
+ const c=await getDoc(doc(db,"config","app"));cfg=c.exists()?c.data():{};
+}
+function bars(vals,labels){const mx=Math.max(1,...vals);return `<div class="bars">${vals.map((v,i)=>`<div>${v||""}<i style="height:${Math.max(3,v/mx*90)}px"></i>${esc(labels[i])}</div>`).join("")}</div>`}
+function tbl(m){return Object.entries(m).sort().map(([k,v])=>`<div class="row" style="cursor:default"><div class="m"><b>${esc(k)}</b></div><span class="tag g">${v}</span></div>`).join("")||`<p style="color:var(--mut)">—</p>`}
+function renderHome(){
+ const now=Date.now();let d1=0,d7=0;const v={},a={},seen={};
+ inst.forEach(x=>{const age=(now-Date.parse(x.day))/864e5;if(age<2)d1++;if(age<8)d7++;v[x.v]=(v[x.v]||0)+1;a[x.sdk]=(a[x.sdk]||0)+1;seen[x.day]=(seen[x.day]||0)+1});
+ const nb=Object.values(dev).filter(x=>x.banned).length,ds=days(14);
+ $("t-home").innerHTML=`<div class="grid"><div class="k"><b>${inst.length}</b><span>${t("total")}</span></div><div class="k"><b>${d1}</b><span>${t("d1")}</span></div><div class="k"><b>${d7}</b><span>${t("d7")}</span></div><div class="k"><b>${nb}</b><span>${t("banned")}</span></div></div>
+ <div class="card"><h3>${t("act")}</h3>${bars(ds.map(d=>seen[d]||0),ds.map(d=>d.slice(8)))}</div>
+ <div class="card"><h3>${t("byver")}</h3>${tbl(v)}</div><div class="card"><h3>${t("byapi")}</h3>${tbl(a)}</div>
+ <p style="color:var(--mut);font-size:13px">${t("note")}</p><button class="o" id="csv">${t("csv")}</button>`;
+ $("csv").onclick=()=>{const r=["id,nickname,version,android_api,last_seen,label,disabled"].concat(inst.map(x=>[x.id,JSON.stringify(x.nick||""),x.v,x.sdk,x.day,JSON.stringify(lab[x.id]||""),!!(dev[x.id]&&dev[x.id].banned)].join(",")));const b=new Blob([r.join("\n")],{type:"text/csv"});const u=document.createElement("a");u.href=URL.createObjectURL(b);u.download="sakina-installs.csv";u.click()};
+}
+function renderDev(q=""){
+ const ql=q.toLowerCase();const rows=inst.filter(x=>!ql||x.id.includes(ql)||(x.nick||"").toLowerCase().includes(ql)||(lab[x.id]||"").toLowerCase().includes(ql)).sort((a,b)=>b.day.localeCompare(a.day));
+ $("t-dev").innerHTML=`<div class="card"><input id="q" placeholder="${t("search")}" value="${esc(q)}"><div class="btns"><input id="aid" placeholder="${t("addid")}" style="flex:1;direction:ltr"><button id="addb">${t("add")}</button></div></div>
+ <div class="card">${rows.map(x=>`<div class="row" data-id="${x.id}"><div class="m">${x.nick?`<strong>${esc(x.nick)}</strong> `:""}<b>${x.id.slice(0,8)}…${x.id.slice(-4)}</b> ${lab[x.id]?`<span class="tag g">${esc(lab[x.id])}</span>`:""}<div>${t("ver")} ${esc(x.v)} · API ${esc(x.sdk)} · ${t("seen")} ${esc(x.day)}</div></div><span class="tag ${dev[x.id]&&dev[x.id].banned?"red":""}">${dev[x.id]&&dev[x.id].banned?t("state_ban"):t("state_ok")}</span></div>`).join("")||`<p style="color:var(--mut)">${t("none")}</p>`}</div>`;
+ const qe=$("q");qe.oninput=()=>{const p=qe.selectionStart;renderDev(qe.value);const n=$("q");n.focus();n.setSelectionRange(p,p)};
+ $("addb").onclick=()=>{const i=$("aid").value.trim().toLowerCase();if(!/^[0-9a-f]{32}$/.test(i))return toast("ID = 32 hex");openSheet(i)};
+ document.querySelectorAll("#t-dev .row[data-id]").forEach(r=>r.onclick=()=>openSheet(r.dataset.id));
+}
+function openSheet(id){
+ const d=dev[id]||{},x=inst.find(i=>i.id==id);
+ $("sheetc").innerHTML=`<h3 style="direction:ltr;font-family:monospace;font-size:13px;word-break:break-all">${id}</h3><p style="color:var(--mut)">${x&&x.nick?`<strong style="color:var(--tx)">${esc(x.nick)}</strong> · `:""}${t("live")}: <span class="tag ${d.banned?"red":""}">${d.banned?t("state_ban"):t("state_ok")}</span> ${x?`· ${t("ver")} ${esc(x.v)} · API ${esc(x.sdk)}`:""}</p>
+ <label>${t("label")}</label><input id="s-lab" value="${esc(lab[id]||"")}" maxlength="40">
+ <label>${t("reason")}</label><textarea id="s-rs" rows="2" maxlength="300">${esc(d.reason||"")}</textarea>
+ <label>${t("msg")}</label><textarea id="s-msg" rows="2" maxlength="500">${esc(d.msg||"")}</textarea>
+ <div class="btns"><button id="s-save">${t("save")}</button>${d.banned?`<button class="o" id="s-unban">${t("unban")}</button>`:`<button class="r" id="s-ban">${t("ban")}</button>`}<button class="o" id="s-clr">${t("clearmsg")}</button>${x?`<button class="o" id="s-del">${t("del")}</button>`:""}<button class="o" id="s-x">${t("close")}</button></div>`;
+ $("sheet").classList.remove("hid");
+ const write=async(over)=>{const cur=dev[id]||{};const nm=$("s-msg").value.trim();const o={banned:cur.banned||false,reason:$("s-rs").value.trim(),msg:nm,msgId:nm?(nm===(cur.msg||"")?(cur.msgId||String(Date.now())):String(Date.now())):"",...over,updated:serverTimestamp()};await setDoc(doc(db,"devices",id),o);const ln=$("s-lab").value.trim();if(ln)await setDoc(doc(db,"labels",id),{name:ln});else await deleteDoc(doc(db,"labels",id));await load();$("sheet").classList.add("hid");toast(t("saved"));render()};
+ $("s-save").onclick=()=>write({});
+ if($("s-ban"))$("s-ban").onclick=()=>{if(confirm(t("confirm")))write({banned:true})};
+ if($("s-unban"))$("s-unban").onclick=()=>write({banned:false});
+ $("s-clr").onclick=()=>{$("s-msg").value="";write({msg:"",msgId:""})};
+ if($("s-del"))$("s-del").onclick=async()=>{if(!confirm(t("confirm")))return;await deleteDoc(doc(db,"installs",id));await deleteDoc(doc(db,"devices",id)).catch(()=>{});await deleteDoc(doc(db,"labels",id)).catch(()=>{});await load();$("sheet").classList.add("hid");render()};
+ $("s-x").onclick=()=>$("sheet").classList.add("hid");
+}
+$("sheet").onclick=e=>{if(e.target==$("sheet"))$("sheet").classList.add("hid")};
+function renderCtl(){
+ $("t-ctl").innerHTML=`<div class="card"><h3>${t("ann")}</h3><label>${t("annar")}</label><textarea id="c-ar" rows="3" maxlength="500">${esc(cfg.annAr||"")}</textarea><label>${t("annen")}</label><textarea id="c-en" rows="3" maxlength="500" style="direction:ltr">${esc(cfg.annEn||"")}</textarea><div class="btns"><button id="c-pub">${t("pub")}</button><button class="o" id="c-clr">${t("clear")}</button></div></div>
+ <div class="card"><h3>${t("minv")}</h3><input id="c-min" value="${esc(cfg.minVersion||"")}" maxlength="10" style="direction:ltr"><p style="color:var(--mut);font-size:13px;margin:0 0 10px">${t("minnote")}</p><button id="c-ms">${t("save")}</button></div>`;
+ const put=async o=>{cfg={...cfg,...o};await setDoc(doc(db,"config","app"),{minVersion:cfg.minVersion||"",annId:cfg.annId||"",annAr:cfg.annAr||"",annEn:cfg.annEn||"",updated:serverTimestamp()});toast(t("saved"));renderCtl()};
+ $("c-pub").onclick=()=>put({annAr:$("c-ar").value.trim(),annEn:$("c-en").value.trim(),annId:String(Date.now())});
+ $("c-clr").onclick=()=>put({annAr:"",annEn:"",annId:""});
+ $("c-ms").onclick=()=>{const v=$("c-min").value.trim();if(v&&!/^\d+(\.\d+){0,2}$/.test(v))return toast("1.6");put({minVersion:v})};
+}
+function render(){document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.tab==tab));["home","dev","ctl"].forEach(k=>$("t-"+k).classList.toggle("hid",k!=tab));if(tab=="home")renderHome();if(tab=="dev")renderDev();if(tab=="ctl")renderCtl()}
+onAuthStateChanged(auth,async u=>{
+ const on=!!u;$("login").classList.toggle("hid",on);$("out").classList.toggle("hid",!on);$("who").textContent=u?u.email:"";$("app").classList.add("hid");$("nav").classList.add("hid");
+ if(!u)return;
+ try{await load();$("app").classList.remove("hid");$("nav").classList.remove("hid");lang()}
+ catch(e){$("login").classList.remove("hid");$("err").textContent=t("err_perm")+" ("+(e.code||e.message)+")"}
+});
+lang();
+</script></body></html>
